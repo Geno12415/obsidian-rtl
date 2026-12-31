@@ -1,4 +1,4 @@
-# RTL Support + Tables
+# RTL Support Plus
 
 A modified build of [esm7's RTL Support plugin](https://github.com/esm7/obsidian-rtl) for Obsidian.
 
@@ -15,24 +15,17 @@ The original plugin sets the direction of a whole note (LTR / RTL / Auto, rememb
 - New `tables.ts` with the per-table direction detection.
 - `main.ts` calls it from the markdown post-processor and from a workspace observer, so tables stay correct while you scroll, edit, switch notes or open embeds and canvas cards.
 - Two new settings (see below), plus a small addition to `styles.css`.
-- Plugin id is unchanged (`obsidian-rtl`) on purpose: this build is meant to **replace** the RTL Support you already have, keeping your existing settings.
+- Plugin id is `rtl-support-plus`, so it installs as its own plugin, next to (not on top of) the original RTL Support.
 
 ## Installing on a phone, with BRAT
 
 1. Install the **BRAT** plugin (Settings → Community plugins → Browse → "BRAT" → Install → Enable).
 2. Open BRAT's settings → **Add Beta plugin**.
 3. Enter this repository: `Geno12415/obsidian-rtl`.
-4. BRAT installs it into `.obsidian/plugins/obsidian-rtl`, the same folder the original RTL Support uses, so your saved directions and settings stay.
-5. Make sure only one RTL plugin is enabled (this build replaces the original, so do not enable both).
+4. BRAT installs it into `.obsidian/plugins/rtl-support-plus`.
+5. Disable the original RTL Support, so only one RTL plugin is enabled. To keep your old settings, copy `data.json` from `.obsidian/plugins/obsidian-rtl` into `.obsidian/plugins/rtl-support-plus` before enabling this one.
 
 To update later, use BRAT's "Check for updates" for this plugin.
-
-## Important: do not let the community store update it
-
-Because this build keeps the original plugin id, Obsidian's community plugin list will offer to update "RTL Support" from the official store. **That update replaces `main.js` with the original plugin and your table feature disappears.**
-
-- Do not press "Update" on RTL Support while you use this build.
-- To get back to the official plugin, uninstall this one and install RTL Support from the store again.
 
 ## Settings
 
@@ -75,6 +68,10 @@ This plugin is [esm7's RTL Support](https://github.com/esm7/obsidian-rtl), relea
 If the original plugin is useful to you, the original author asks for support here: https://www.buymeacoffee.com/esm7
 
 ## Changelog
+
+### 2.2.0
+
+- New plugin id `rtl-support-plus` and name "RTL Support Plus", so it can be listed in Obsidian's community plugins next to the original. It no longer replaces RTL Support's folder.
 
 ### 2.1.0
 

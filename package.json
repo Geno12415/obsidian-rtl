@@ -1,6 +1,6 @@
 {
-  "name": "obsidian-rtl",
-  "version": "2.1.0",
+  "name": "rtl-support-plus",
+  "version": "2.2.0",
   "description": "Extended RTL (Right to Left) language support for Obsidian.",
   "main": "main.js",
   "scripts": {
