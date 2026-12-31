@@ -271,7 +271,7 @@ table.rtl-tables-rtl td {
 
 /* Every cell of a right-to-left table is written right-to-left and sits on the right edge,
    including cells with only numbers or symbols (which Obsidian's per-line dir="auto" would
-   otherwise turn left-to-right) and the cell being edited in Live Preview. */
+   otherwise turn left-to-right), both while editing a cell in Live Preview and after leaving it. */
 .markdown-rendered table[dir="rtl"] :is(th, td),
 .markdown-rendered table[dir="rtl"] :is(th, td) *,
 .markdown-preview-view table[dir="rtl"] :is(th, td),
@@ -286,4 +286,7 @@ td.rtl-tables-symbol-cell *,
 th.rtl-tables-symbol-cell * {
 	direction: rtl !important;
 	text-align: right !important;
+	/* Obsidian renders cells with unicode-bidi: plaintext, which ignores direction and falls
+	   back to left-to-right for a cell with no letters. isolate makes direction apply. */
+	unicode-bidi: isolate !important;
 }

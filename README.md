@@ -69,6 +69,10 @@ If the original plugin is useful to you, the original author asks for support he
 
 ## Changelog
 
+### 2.2.3
+
+- Number-only cells keep the right-to-left order after the cursor leaves the cell, not only while editing it.
+
 ### 2.2.2
 
 - Every cell of a right-to-left table is now written right-to-left and aligned right, including number-only cells and the cell you are editing in Live Preview.
