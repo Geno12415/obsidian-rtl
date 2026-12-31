@@ -268,3 +268,13 @@ table.rtl-tables-rtl td {
 	left: -16px;
 	right: auto;
 }
+
+/* A cell with only digits and symbols in a right-to-left table (for example "# 2."): write it
+   right-to-left and keep it on the right edge, like the Arabic cells around it. */
+td.rtl-tables-symbol-cell,
+th.rtl-tables-symbol-cell,
+td.rtl-tables-symbol-cell *,
+th.rtl-tables-symbol-cell * {
+	direction: rtl !important;
+	text-align: right !important;
+}

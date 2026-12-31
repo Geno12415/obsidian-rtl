@@ -69,6 +69,10 @@ If the original plugin is useful to you, the original author asks for support he
 
 ## Changelog
 
+### 2.2.1
+
+- In a right-to-left table, a cell with only numbers and symbols (for example `# 2.`) is now written right-to-left and sits on the right edge, like the Arabic cells around it.
+
 ### 2.2.0
 
 - New plugin id `rtl-support-plus` and name "RTL Support Plus", so it can be listed in Obsidian's community plugins next to the original. It no longer replaces RTL Support's folder.

@@ -33,6 +33,10 @@ const LATIN_SCRIPT = /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/g;
 const RTL_CLASS = 'rtl-tables-rtl';
 const LTR_CLASS = 'rtl-tables-ltr';
 const MARKER_ATTR = 'data-rtl-tables';
+// A cell with no letters (only digits, symbols, punctuation) inside a right-to-left table.
+// Without this, Obsidian's per-line dir="auto" resolves such a cell to left-to-right.
+const SYMBOL_CELL_CLASS = 'rtl-tables-symbol-cell';
+const CELL_SELECTOR = 'th, td';
 const SWEEP_DELAY_MS = 150;
 
 // Elements that mean "this table belongs to a rendered note", so tables in settings screens and
@@ -102,11 +106,27 @@ function setDirection(el: HTMLElement, direction: 'rtl' | 'ltr', marker: string)
 	el.classList.toggle(LTR_CLASS, direction === 'ltr');
 }
 
+/** True when the text has no letters of any script we judge by (only digits, symbols, spaces). */
+export function hasNoLetters(text: string): boolean {
+	return countMatches(text, ARABIC_SCRIPT) + countMatches(text, LATIN_SCRIPT) === 0;
+}
+
+function markSymbolCells(table: HTMLElement, rtl: boolean) {
+	const cells = Array.from(table.querySelectorAll(CELL_SELECTOR)) as HTMLElement[];
+	for (const cell of cells) {
+		const text = (cell.textContent || '').trim();
+		cell.classList.toggle(SYMBOL_CELL_CLASS, rtl && text.length > 0 && hasNoLetters(text));
+	}
+}
+
 /** Apply the automatic direction to one table. Safe to call repeatedly. */
 export function applyTableDirection(table: HTMLElement, options: TableDirectionOptions = DEFAULT_TABLE_DIRECTION_OPTIONS) {
 	const text = table.textContent || '';
 	const direction = options.enabled ? directionForText(text, options.arabicRatio) : null;
 	const marker = direction === null ? 'none' : direction + '|' + options.arabicRatio + '|' + signature(text);
+
+	// Cells are re-rendered by Obsidian on their own, so mark them on every sweep.
+	markSymbolCells(table, direction === 'rtl');
 
 	if (table.getAttribute(MARKER_ATTR) === marker)
 		return;
