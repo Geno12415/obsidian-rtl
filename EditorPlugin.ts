@@ -63,9 +63,10 @@ export function getEditorPlugin(rtlPlugin: RtlPlugin) {
 				const editorInfo = this.view.state.field(editorInfoField);
 				// Checking for editorInfo.editMode because apparently editorInfo.editor which is needed later
 				// is a getter which counts on this field to exist
-				if (editorInfo && editorInfo instanceof MarkdownView && (editorInfo as any).editMode) {
+				const editMode = (editorInfo as unknown as { editMode?: { cm?: EditorView } } | null)?.editMode;
+				if (editorInfo && editorInfo instanceof MarkdownView && editMode) {
 					// Checking that view is the same as the main document view
-					if ((editorInfo as any).editMode.cm === view) {
+					if (editMode.cm === view) {
 						this.rtlPlugin.adjustDirectionToView(editorInfo, this);
 					}
 					// May be a nested EditorView found in the main view, such as an EditorView of the table cell
@@ -79,7 +80,7 @@ export function getEditorPlugin(rtlPlugin: RtlPlugin) {
 						this.setDirection(this.direction, this.view);
 					}
 				}
-				this.rtlPlugin.handleIframeEditor(this.view.dom, this.view, editorInfo.file, this);
+				this.rtlPlugin.handleIframeEditor(this.view.dom, this.view, editorInfo?.file ?? null, this);
 			}
 
 			update(vu: ViewUpdate) {

@@ -1,5 +1,4 @@
 import { MarkdownPostProcessorContext } from 'obsidian';
-import { Direction } from './direction.util';
 
 // Try to detect if the postprocessor was asked to render an export, which seems to be the only case on which
 // the post processor is called with a top-level Markdown Preview View div.

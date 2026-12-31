@@ -37,11 +37,11 @@ export class RtlSettingsTab extends PluginSettingTab {
 	}
 
 	display(): void {
-		let {containerEl} = this;
+		const {containerEl} = this;
 
 		containerEl.empty();
 
-		containerEl.createEl('h2', {text: 'RTL Settings'});
+		new Setting(containerEl).setName('Text direction').setHeading();
 
 		new Setting(containerEl)
 			.setName('Remember text direction per file')
@@ -49,7 +49,7 @@ export class RtlSettingsTab extends PluginSettingTab {
 			.addToggle(toggle => toggle.setValue(this.settings.rememberPerFile)
 					   .onChange((value) => {
 						   this.settings.rememberPerFile = value;
-						   this.plugin.saveSettings();
+						   void this.plugin.saveSettings();
 						   this.plugin.adjustDirectionToActiveView();
 					   }));
 
@@ -63,8 +63,10 @@ export class RtlSettingsTab extends PluginSettingTab {
 						 .setValue(this.settings.defaultDirection)
 						 .onChange((value) => {
 							 this.settings.defaultDirection = value as Direction;
-							 (this.app.vault as any).setConfig('rightToLeft', value == 'rtl');
-							 this.plugin.saveSettings();
+							 // Private API, kept from the original plugin; guarded so a future Obsidian change cannot break the setting.
+							 const vault = this.app.vault as unknown as { setConfig?: (key: string, value: unknown) => void };
+							 vault.setConfig?.('rightToLeft', value == 'rtl');
+							 void this.plugin.saveSettings();
 							 this.plugin.adjustDirectionToActiveView();
 						 }));
 
@@ -74,7 +76,7 @@ export class RtlSettingsTab extends PluginSettingTab {
 			.addToggle(toggle => toggle.setValue(this.settings.setNoteTitleDirection)
 						 .onChange((value) => {
 							 this.settings.setNoteTitleDirection = value;
-							 this.plugin.saveSettings();
+							 void this.plugin.saveSettings();
 							 this.plugin.adjustDirectionToActiveView();
 						 }));
 
@@ -84,7 +86,7 @@ export class RtlSettingsTab extends PluginSettingTab {
 			.addToggle(toggle => toggle.setValue(this.settings.setYamlDirection ?? false)
 						 .onChange((value) => {
 							 this.settings.setYamlDirection = value;
-							 this.plugin.saveSettings();
+							 void this.plugin.saveSettings();
 							 this.plugin.adjustDirectionToActiveView();
 						 }));
 
@@ -94,11 +96,11 @@ export class RtlSettingsTab extends PluginSettingTab {
 			.addToggle(toggle => toggle.setValue(this.settings.preventRTLFrontmatter ?? false)
 						.onChange((value) => {
 							this.settings.preventRTLFrontmatter = value;
-							this.plugin.saveSettings();
+							void this.plugin.saveSettings();
 							this.plugin.adjustDirectionToActiveView();
 						}));
 
-		containerEl.createEl('h2', {text: 'Tables'});
+		new Setting(containerEl).setName('Tables').setHeading();
 
 		new Setting(containerEl)
 			.setName('Automatic direction for tables')
@@ -106,7 +108,7 @@ export class RtlSettingsTab extends PluginSettingTab {
 			.addToggle(toggle => toggle.setValue(this.settings.tableDirection ?? true)
 				.onChange((value) => {
 					this.settings.tableDirection = value;
-					this.plugin.saveSettings();
+					void this.plugin.saveSettings();
 					this.plugin.refreshTableDirections();
 				}));
 
@@ -116,10 +118,9 @@ export class RtlSettingsTab extends PluginSettingTab {
 			.addSlider(slider => slider
 				.setLimits(0.1, 1, 0.05)
 				.setValue(this.settings.tableArabicRatio ?? 0.5)
-				.setDynamicTooltip()
 				.onChange((value) => {
 					this.settings.tableArabicRatio = value;
-					this.plugin.saveSettings();
+					void this.plugin.saveSettings();
 					this.plugin.refreshTableDirections();
 				}));
 
@@ -129,7 +130,7 @@ export class RtlSettingsTab extends PluginSettingTab {
 			.addToggle(toggle => toggle.setValue(this.settings.statusBar ?? true)
 				.onChange((value) => {
 					this.settings.statusBar = value;
-					this.plugin.saveSettings();
+					void this.plugin.saveSettings();
 					this.plugin.adjustDirectionToActiveView();
 				}));
 	}

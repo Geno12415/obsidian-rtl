@@ -112,11 +112,18 @@ export function hasNoLetters(text: string): boolean {
 }
 
 function markSymbolCells(table: HTMLElement, rtl: boolean) {
-	const cells = Array.from(table.querySelectorAll(CELL_SELECTOR)) as HTMLElement[];
-	for (const cell of cells) {
+	const cells = table.querySelectorAll<HTMLElement>(CELL_SELECTOR);
+	cells.forEach((cell) => {
 		const text = (cell.textContent || '').trim();
-		cell.classList.toggle(SYMBOL_CELL_CLASS, rtl && text.length > 0 && hasNoLetters(text));
-	}
+		const symbolCell = rtl && text.length > 0 && hasNoLetters(text);
+		// toggle() on an unchanged class is a no-op for the DOM, so this stays cheap.
+		if (cell.classList.contains(SYMBOL_CELL_CLASS) !== symbolCell)
+			cell.classList.toggle(SYMBOL_CELL_CLASS, symbolCell);
+	});
+}
+
+function clearSymbolCells(table: HTMLElement) {
+	table.querySelectorAll<HTMLElement>('.' + SYMBOL_CELL_CLASS).forEach((cell) => cell.classList.remove(SYMBOL_CELL_CLASS));
 }
 
 /** Apply the automatic direction to one table. Safe to call repeatedly. */
@@ -125,7 +132,8 @@ export function applyTableDirection(table: HTMLElement, options: TableDirectionO
 	const direction = options.enabled ? directionForText(text, options.arabicRatio) : null;
 	const marker = direction === null ? 'none' : direction + '|' + options.arabicRatio + '|' + signature(text);
 
-	// Cells are re-rendered by Obsidian on their own, so mark them on every sweep.
+	// Obsidian re-renders cells on its own (leaving a cell in Live Preview), so the cells are checked
+	// on every pass over this table; the pass itself only happens when the table changed.
 	markSymbolCells(table, direction === 'rtl');
 
 	if (table.getAttribute(MARKER_ATTR) === marker)
@@ -159,7 +167,7 @@ export function applyTableDirections(root: ParentNode, options: TableDirectionOp
 	if (asElement.nodeType === 1 && asElement.tagName === 'TABLE')
 		tables.push(asElement as HTMLElement);
 	else if (root.querySelectorAll)
-		Array.from(root.querySelectorAll('table')).forEach((table) => tables.push(table as HTMLElement));
+		root.querySelectorAll<HTMLElement>('table').forEach((table) => tables.push(table));
 
 	for (const table of tables) {
 		if (!isMarkdownTable(table))
@@ -168,36 +176,99 @@ export function applyTableDirections(root: ParentNode, options: TableDirectionOp
 	}
 }
 
+/** Remove everything this module added to tables under root (used when the plugin is disabled). */
+export function clearTableDirections(root: ParentNode) {
+	if (!root?.querySelectorAll)
+		return;
+	root.querySelectorAll<HTMLElement>('[' + MARKER_ATTR + ']').forEach((el) => clearDirection(el));
+	root.querySelectorAll<HTMLElement>('table').forEach((table) => clearSymbolCells(table));
+}
+
+/** The markdown table a mutated node belongs to, if any. */
+function tableOf(node: Node | null): HTMLElement | null {
+	if (!node)
+		return null;
+	const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
+	if (!el)
+		return null;
+	if (el.tagName === 'TABLE')
+		return el as HTMLElement;
+	return el.closest('table');
+}
+
 /**
  * Watch the workspace and keep every markdown table's direction up to date: Reading view, Live
  * Preview, embeds, canvas cards and exports.
+ *
+ * Typing produces a mutation on every keystroke, so only the tables touched by the mutations are
+ * re-checked (at most once per SWEEP_DELAY_MS). A full pass over the workspace runs only when a
+ * note is opened or the layout changes.
  */
 export function registerTableDirection(plugin: Plugin, getOptions: () => TableDirectionOptions) {
 	const workspaceEl = plugin.app.workspace.containerEl;
+	const dirty = new Set<HTMLElement>();
+	let fullSweep = false;
 	let timer: number | null = null;
 
-	const sweep = () => {
+	const run = () => {
 		timer = null;
-		applyTableDirections(plugin.app.workspace.containerEl, getOptions());
+		const options = getOptions();
+		if (fullSweep) {
+			fullSweep = false;
+			dirty.clear();
+			applyTableDirections(workspaceEl, options);
+			return;
+		}
+		const tables = Array.from(dirty);
+		dirty.clear();
+		for (const table of tables) {
+			if (table.isConnected && isMarkdownTable(table))
+				applyTableDirection(table, options);
+		}
 	};
 
 	const schedule = () => {
-		if (timer !== null)
-			return;
-		timer = window.setTimeout(sweep, SWEEP_DELAY_MS);
+		if (timer === null)
+			timer = window.setTimeout(run, SWEEP_DELAY_MS);
 	};
 
-	const observer = new MutationObserver(() => schedule());
+	const scheduleFull = () => {
+		fullSweep = true;
+		schedule();
+	};
+
+	const observer = new MutationObserver((records) => {
+		for (const record of records) {
+			const table = tableOf(record.target);
+			if (table) {
+				dirty.add(table);
+				continue;
+			}
+			// A table may have been inserted as part of a larger block (a note rendered, an embed opened).
+			record.addedNodes.forEach((node) => {
+				if (node.nodeType !== 1)
+					return;
+				const el = node as Element;
+				if (el.tagName === 'TABLE')
+					dirty.add(el as HTMLElement);
+				else
+					el.querySelectorAll<HTMLElement>('table').forEach((t) => dirty.add(t));
+			});
+		}
+		if (dirty.size > 0)
+			schedule();
+	});
 	observer.observe(workspaceEl, { childList: true, subtree: true, characterData: true });
 
 	plugin.register(() => {
 		observer.disconnect();
 		if (timer !== null)
 			window.clearTimeout(timer);
+		dirty.clear();
 	});
 
-	plugin.registerEvent(plugin.app.workspace.on('layout-change', schedule));
-	plugin.registerEvent(plugin.app.workspace.on('file-open', schedule));
+	plugin.registerEvent(plugin.app.workspace.on('layout-change', scheduleFull));
+	plugin.registerEvent(plugin.app.workspace.on('file-open', scheduleFull));
 
-	sweep();
+	plugin.app.workspace.onLayoutReady(() => applyTableDirections(workspaceEl, getOptions()));
 }

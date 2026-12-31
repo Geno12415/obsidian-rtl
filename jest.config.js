@@ -1,0 +1,7 @@
+/** @type {import('jest').Config} */
+module.exports = {
+	preset: 'ts-jest',
+	testEnvironment: 'jsdom',
+	testMatch: ['<rootDir>/tests/**/*.test.ts'],
+	moduleNameMapper: { '^obsidian$': '<rootDir>/tests/obsidian-mock.ts' },
+};

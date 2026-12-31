@@ -1,7 +1,7 @@
 {
 	"id": "rtl-support-plus",
 	"name": "RTL Support Plus",
-	"version": "2.2.3",
+	"version": "2.2.4",
 	"minAppVersion": "1.6.2",
 	"description": "RTL support with automatic table direction: a table written mainly in Arabic is set right-to-left. Based on RTL Support by esm7.",
 	"author": "Geno12415",

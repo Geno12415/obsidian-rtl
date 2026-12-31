@@ -273,20 +273,29 @@ table.rtl-tables-rtl td {
    including cells with only numbers or symbols (which Obsidian's per-line dir="auto" would
    otherwise turn left-to-right), both while editing a cell in Live Preview and after leaving it. */
 .markdown-rendered table[dir="rtl"] :is(th, td),
-.markdown-rendered table[dir="rtl"] :is(th, td) *,
+.markdown-rendered table[dir="rtl"] :is(th, td) :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
 .markdown-preview-view table[dir="rtl"] :is(th, td),
-.markdown-preview-view table[dir="rtl"] :is(th, td) *,
+.markdown-preview-view table[dir="rtl"] :is(th, td) :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
 .markdown-source-view .cm-table-widget[dir="rtl"] :is(th, td),
-.markdown-source-view .cm-table-widget[dir="rtl"] :is(th, td) *,
+.markdown-source-view .cm-table-widget[dir="rtl"] :is(th, td) :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
 table.rtl-tables-rtl :is(th, td),
-table.rtl-tables-rtl :is(th, td) *,
+table.rtl-tables-rtl :is(th, td) :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
 td.rtl-tables-symbol-cell,
 th.rtl-tables-symbol-cell,
-td.rtl-tables-symbol-cell *,
-th.rtl-tables-symbol-cell * {
+td.rtl-tables-symbol-cell :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
+th.rtl-tables-symbol-cell :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code) {
 	direction: rtl !important;
 	text-align: right !important;
 	/* Obsidian renders cells with unicode-bidi: plaintext, which ignores direction and falls
 	   back to left-to-right for a cell with no letters. isolate makes direction apply. */
 	unicode-bidi: isolate !important;
+}
+
+/* Status bar item */
+.rtl-support-plus-status-text {
+	margin-inline-start: 5px;
+}
+
+.rtl-support-plus-hidden {
+	display: none;
 }

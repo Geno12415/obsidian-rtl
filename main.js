@@ -50,6 +50,7 @@ function getEditorPlugin(rtlPlugin) {
         attributes: { dir: "auto" }
       });
       this.frontmatterRange = null;
+      var _a;
       this.rtlPlugin = rtlPlugin;
       this.decorations = this.buildDecorations(view);
       this.view = view;
@@ -58,8 +59,9 @@ function getEditorPlugin(rtlPlugin) {
         this.getFrontmatterRange(state);
       }
       const editorInfo = this.view.state.field(import_obsidian.editorInfoField);
-      if (editorInfo && editorInfo instanceof import_obsidian.MarkdownView && editorInfo.editMode) {
-        if (editorInfo.editMode.cm === view) {
+      const editMode = editorInfo == null ? void 0 : editorInfo.editMode;
+      if (editorInfo && editorInfo instanceof import_obsidian.MarkdownView && editMode) {
+        if (editMode.cm === view) {
           this.rtlPlugin.adjustDirectionToView(editorInfo, this);
         } else {
           const file = editorInfo == null ? void 0 : editorInfo.file;
@@ -69,7 +71,7 @@ function getEditorPlugin(rtlPlugin) {
           this.setDirection(this.direction, this.view);
         }
       }
-      this.rtlPlugin.handleIframeEditor(this.view.dom, this.view, editorInfo.file, this);
+      this.rtlPlugin.handleIframeEditor(this.view.dom, this.view, (_a = editorInfo == null ? void 0 : editorInfo.file) != null ? _a : null, this);
     }
     update(vu) {
       var _a;
@@ -174,30 +176,32 @@ var RtlSettingsTab = class extends import_obsidian2.PluginSettingTab {
     this.settings = plugin.settings;
   }
   display() {
-    let { containerEl } = this;
+    const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "RTL Settings" });
+    new import_obsidian2.Setting(containerEl).setName("Text direction").setHeading();
     new import_obsidian2.Setting(containerEl).setName("Remember text direction per file").setDesc("Store and remember the text direction used for each file individually.").addToggle((toggle) => toggle.setValue(this.settings.rememberPerFile).onChange((value) => {
       this.settings.rememberPerFile = value;
-      this.plugin.saveSettings();
+      void this.plugin.saveSettings();
       this.plugin.adjustDirectionToActiveView();
     }));
     new import_obsidian2.Setting(containerEl).setName("Default text direction").setDesc("What should be the default text direction in Obsidian?").addDropdown((dropdown) => dropdown.addOption("ltr", "LTR").addOption("rtl", "RTL").addOption("auto", "Auto").setValue(this.settings.defaultDirection).onChange((value) => {
+      var _a;
       this.settings.defaultDirection = value;
-      this.app.vault.setConfig("rightToLeft", value == "rtl");
-      this.plugin.saveSettings();
+      const vault = this.app.vault;
+      (_a = vault.setConfig) == null ? void 0 : _a.call(vault, "rightToLeft", value == "rtl");
+      void this.plugin.saveSettings();
       this.plugin.adjustDirectionToActiveView();
     }));
     new import_obsidian2.Setting(containerEl).setName("Set note title direction").setDesc("In RTL notes, also set the direction of the note title.").addToggle((toggle) => toggle.setValue(this.settings.setNoteTitleDirection).onChange((value) => {
       this.settings.setNoteTitleDirection = value;
-      this.plugin.saveSettings();
+      void this.plugin.saveSettings();
       this.plugin.adjustDirectionToActiveView();
     }));
     new import_obsidian2.Setting(containerEl).setName("Set YAML direction in Preview").setDesc("For RTL notes, preview YAML blocks as RTL. (When turning off, restart of Obsidian is required.)").addToggle((toggle) => {
       var _a;
       return toggle.setValue((_a = this.settings.setYamlDirection) != null ? _a : false).onChange((value) => {
         this.settings.setYamlDirection = value;
-        this.plugin.saveSettings();
+        void this.plugin.saveSettings();
         this.plugin.adjustDirectionToActiveView();
       });
     });
@@ -205,24 +209,24 @@ var RtlSettingsTab = class extends import_obsidian2.PluginSettingTab {
       var _a;
       return toggle.setValue((_a = this.settings.preventRTLFrontmatter) != null ? _a : false).onChange((value) => {
         this.settings.preventRTLFrontmatter = value;
-        this.plugin.saveSettings();
+        void this.plugin.saveSettings();
         this.plugin.adjustDirectionToActiveView();
       });
     });
-    containerEl.createEl("h2", { text: "Tables" });
+    new import_obsidian2.Setting(containerEl).setName("Tables").setHeading();
     new import_obsidian2.Setting(containerEl).setName("Automatic direction for tables").setDesc("Give every table its own direction, decided by its own text: a table written mainly in Arabic is set right-to-left, any other table is left as it is. Works in Reading view and in Live Preview, and never changes the direction of the note itself.").addToggle((toggle) => {
       var _a;
       return toggle.setValue((_a = this.settings.tableDirection) != null ? _a : true).onChange((value) => {
         this.settings.tableDirection = value;
-        this.plugin.saveSettings();
+        void this.plugin.saveSettings();
         this.plugin.refreshTableDirections();
       });
     });
     new import_obsidian2.Setting(containerEl).setName("Arabic share for a table to count as Arabic").setDesc('How much of the table text has to be Arabic before the table is turned right-to-left. 50% means "most of the text is Arabic".').addSlider((slider) => {
       var _a;
-      return slider.setLimits(0.1, 1, 0.05).setValue((_a = this.settings.tableArabicRatio) != null ? _a : 0.5).setDynamicTooltip().onChange((value) => {
+      return slider.setLimits(0.1, 1, 0.05).setValue((_a = this.settings.tableArabicRatio) != null ? _a : 0.5).onChange((value) => {
         this.settings.tableArabicRatio = value;
-        this.plugin.saveSettings();
+        void this.plugin.saveSettings();
         this.plugin.refreshTableDirections();
       });
     });
@@ -230,7 +234,7 @@ var RtlSettingsTab = class extends import_obsidian2.PluginSettingTab {
       var _a;
       return toggle.setValue((_a = this.settings.statusBar) != null ? _a : true).onChange((value) => {
         this.settings.statusBar = value;
-        this.plugin.saveSettings();
+        void this.plugin.saveSettings();
         this.plugin.adjustDirectionToActiveView();
       });
     });
@@ -305,11 +309,16 @@ function hasNoLetters(text) {
   return countMatches(text, ARABIC_SCRIPT) + countMatches(text, LATIN_SCRIPT) === 0;
 }
 function markSymbolCells(table, rtl) {
-  const cells = Array.from(table.querySelectorAll(CELL_SELECTOR));
-  for (const cell of cells) {
+  const cells = table.querySelectorAll(CELL_SELECTOR);
+  cells.forEach((cell) => {
     const text = (cell.textContent || "").trim();
-    cell.classList.toggle(SYMBOL_CELL_CLASS, rtl && text.length > 0 && hasNoLetters(text));
-  }
+    const symbolCell = rtl && text.length > 0 && hasNoLetters(text);
+    if (cell.classList.contains(SYMBOL_CELL_CLASS) !== symbolCell)
+      cell.classList.toggle(SYMBOL_CELL_CLASS, symbolCell);
+  });
+}
+function clearSymbolCells(table) {
+  table.querySelectorAll("." + SYMBOL_CELL_CLASS).forEach((cell) => cell.classList.remove(SYMBOL_CELL_CLASS));
 }
 function applyTableDirection(table, options = DEFAULT_TABLE_DIRECTION_OPTIONS) {
   const text = table.textContent || "";
@@ -340,38 +349,94 @@ function applyTableDirections(root, options = DEFAULT_TABLE_DIRECTION_OPTIONS) {
   if (asElement.nodeType === 1 && asElement.tagName === "TABLE")
     tables.push(asElement);
   else if (root.querySelectorAll)
-    Array.from(root.querySelectorAll("table")).forEach((table) => tables.push(table));
+    root.querySelectorAll("table").forEach((table) => tables.push(table));
   for (const table of tables) {
     if (!isMarkdownTable(table))
       continue;
     applyTableDirection(table, options);
   }
 }
+function clearTableDirections(root) {
+  if (!(root == null ? void 0 : root.querySelectorAll))
+    return;
+  root.querySelectorAll("[" + MARKER_ATTR + "]").forEach((el) => clearDirection(el));
+  root.querySelectorAll("table").forEach((table) => clearSymbolCells(table));
+}
+function tableOf(node) {
+  if (!node)
+    return null;
+  const el = node.nodeType === 1 ? node : node.parentElement;
+  if (!el)
+    return null;
+  if (el.tagName === "TABLE")
+    return el;
+  return el.closest("table");
+}
 function registerTableDirection(plugin, getOptions) {
   const workspaceEl = plugin.app.workspace.containerEl;
+  const dirty = /* @__PURE__ */ new Set();
+  let fullSweep = false;
   let timer = null;
-  const sweep = () => {
+  const run = () => {
     timer = null;
-    applyTableDirections(plugin.app.workspace.containerEl, getOptions());
+    const options = getOptions();
+    if (fullSweep) {
+      fullSweep = false;
+      dirty.clear();
+      applyTableDirections(workspaceEl, options);
+      return;
+    }
+    const tables = Array.from(dirty);
+    dirty.clear();
+    for (const table of tables) {
+      if (table.isConnected && isMarkdownTable(table))
+        applyTableDirection(table, options);
+    }
   };
   const schedule = () => {
-    if (timer !== null)
-      return;
-    timer = window.setTimeout(sweep, SWEEP_DELAY_MS);
+    if (timer === null)
+      timer = window.setTimeout(run, SWEEP_DELAY_MS);
   };
-  const observer = new MutationObserver(() => schedule());
+  const scheduleFull = () => {
+    fullSweep = true;
+    schedule();
+  };
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      const table = tableOf(record.target);
+      if (table) {
+        dirty.add(table);
+        continue;
+      }
+      record.addedNodes.forEach((node) => {
+        if (node.nodeType !== 1)
+          return;
+        const el = node;
+        if (el.tagName === "TABLE")
+          dirty.add(el);
+        else
+          el.querySelectorAll("table").forEach((t) => dirty.add(t));
+      });
+    }
+    if (dirty.size > 0)
+      schedule();
+  });
   observer.observe(workspaceEl, { childList: true, subtree: true, characterData: true });
   plugin.register(() => {
     observer.disconnect();
     if (timer !== null)
       window.clearTimeout(timer);
+    dirty.clear();
   });
-  plugin.registerEvent(plugin.app.workspace.on("layout-change", schedule));
-  plugin.registerEvent(plugin.app.workspace.on("file-open", schedule));
-  sweep();
+  plugin.registerEvent(plugin.app.workspace.on("layout-change", scheduleFull));
+  plugin.registerEvent(plugin.app.workspace.on("file-open", scheduleFull));
+  plugin.app.workspace.onLayoutReady(() => applyTableDirections(workspaceEl, getOptions()));
 }
 
 // main.ts
+function cmOf(editor) {
+  return editor == null ? void 0 : editor.cm;
+}
 var RtlPlugin = class extends import_obsidian3.Plugin {
   constructor() {
     super(...arguments);
@@ -401,36 +466,33 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
     });
     registerTableDirection(this, () => this.tableDirectionOptions());
     this.addSettingTab(new RtlSettingsTab(this.app, this));
-    this.app.workspace.on("file-open", async (file, ctx) => {
-    });
     this.registerEvent(this.app.vault.on("delete", (file) => {
       if (file && file.path && file.path in this.settings.fileDirections) {
         delete this.settings.fileDirections[file.path];
-        this.saveSettings();
+        void this.saveSettings();
       }
     }));
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
       if (file && file.path && oldPath in this.settings.fileDirections) {
         this.settings.fileDirections[file.path] = this.settings.fileDirections[oldPath];
         delete this.settings.fileDirections[oldPath];
-        this.saveSettings();
+        void this.saveSettings();
       }
     }));
     this.statusBarItem = this.addStatusBarItem();
     const languageIcon = (0, import_obsidian3.getIcon)("arrow-left-right");
     this.statusBarItem.appendChild(languageIcon);
-    this.statusBarText = this.statusBarItem.createEl("span");
-    this.statusBarText.style.marginLeft = "5px";
+    this.statusBarText = this.statusBarItem.createSpan({ cls: "rtl-support-plus-status-text" });
     this.statusBarItem.title = "Text direction";
     this.statusBarItem.addClass("mod-clickable");
-    this.statusBarItem.addEventListener("click", (_ev) => {
+    this.registerDomEvent(this.statusBarItem, "click", () => {
       const view = this.app.workspace.getActiveViewOfType(import_obsidian3.MarkdownView);
       if (!view || !(view == null ? void 0 : view.editor))
         return;
       this.switchDocumentDirection(view.editor, view);
     });
     this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {
-      let view = leaf.view;
+      const view = leaf == null ? void 0 : leaf.view;
       if (view instanceof import_obsidian3.MarkdownView && view.file) {
         this.updateStatusBar(view);
       }
@@ -439,10 +501,11 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
   onunload() {
     const view = this.app.workspace.getActiveViewOfType(import_obsidian3.MarkdownView);
     if (view && (view == null ? void 0 : view.editor)) {
-      const editorView = view.editor.cm;
-      this.adjustEditorPlugin(editorView, "auto");
+      const editorView = cmOf(view.editor);
+      if (editorView)
+        this.adjustEditorPlugin(editorView, "auto");
     }
-    console.log("unloading RTL plugin");
+    clearTableDirections(this.app.workspace.containerEl);
   }
   adjustDirectionToActiveView() {
     const view = this.app.workspace.getActiveViewOfType(import_obsidian3.MarkdownView);
@@ -455,26 +518,23 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
       return;
     const file = view == null ? void 0 : view.file;
     const editor = view == null ? void 0 : view.editor;
-    const editorView = editor == null ? void 0 : editor.cm;
+    const editorView = cmOf(editor);
     if (file && file.path && editorView) {
       const [requiredDirection, _usedDefault] = this.getRequiredFileDirection(file);
       this.setMarkdownViewDirection(view, editor, editorView, requiredDirection, editorPlugin);
     }
   }
   getRequiredFileDirection(file) {
-    if (!file) {
+    if (!file || !(file instanceof import_obsidian3.TFile))
       return [this.settings.defaultDirection, true];
-    }
-    if (!(file instanceof import_obsidian3.TFile))
-      return null;
-    let requiredDirection = null;
+    let requiredDirection = this.settings.defaultDirection;
     const frontMatterDirection = this.getFrontMatterDirection(file);
     let usedDefault = false;
     if (frontMatterDirection) {
       if (frontMatterDirection == "rtl" || frontMatterDirection == "ltr" || frontMatterDirection == "auto")
         requiredDirection = frontMatterDirection;
       else
-        console.log("Front matter direction in file", file.path, "is unknown:", frontMatterDirection);
+        usedDefault = true;
     } else if (this.settings.rememberPerFile && file.path in this.settings.fileDirections) {
       requiredDirection = this.settings.fileDirections[file.path];
     } else {
@@ -500,15 +560,19 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
   }
   async convertLegacySettings() {
-    const legacySettingsPath = ".obsidian/rtl.json";
-    if (await this.app.vault.adapter.exists(legacySettingsPath)) {
-      const legacyContent = await this.app.vault.adapter.read(legacySettingsPath);
-      if (legacyContent) {
-        this.settings = JSON.parse(legacyContent);
+    const legacySettingsPath = `${this.app.vault.configDir}/rtl.json`;
+    try {
+      if (await this.app.vault.adapter.exists(legacySettingsPath)) {
+        const legacyContent = await this.app.vault.adapter.read(legacySettingsPath);
+        if (legacyContent) {
+          this.settings = Object.assign({}, DEFAULT_SETTINGS, JSON.parse(legacyContent));
+          await this.saveSettings();
+        }
+        await this.app.vault.adapter.remove(legacySettingsPath);
+        new import_obsidian3.Notice("RTL Support Plus: legacy settings were converted to the new format");
       }
-      this.app.vault.adapter.remove(legacySettingsPath);
-      new import_obsidian3.Notice("RTL Plugin: legacy settings were converted to the new format");
-      this.saveSettings();
+    } catch (error) {
+      console.error("RTL Support Plus: could not convert legacy settings", error);
     }
   }
   updateStatusBar(view) {
@@ -532,7 +596,7 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
             statusString = directionString;
         }
         this.statusBarText.textContent = statusString;
-        this.statusBarItem.style.display = null;
+        this.statusBarItem.toggleClass("rtl-support-plus-hidden", false);
         hide = false;
       }
     }
@@ -540,43 +604,45 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
       this.hideStatusBar();
   }
   hideStatusBar() {
-    this.statusBarItem.style.display = "none";
+    var _a;
+    (_a = this.statusBarItem) == null ? void 0 : _a.toggleClass("rtl-support-plus-hidden", true);
   }
   handleIframeEditor(editorDiv, editorView, file, editorPlugin) {
     const isInIframe = editorDiv.closest(".mod-inside-iframe");
     if (isInIframe) {
-      if (editorDiv instanceof HTMLDivElement) {
-        const [requiredDirection, _] = this.getRequiredFileDirection(file);
+      if (editorDiv.instanceOf(HTMLDivElement)) {
+        const [requiredDirection] = this.getRequiredFileDirection(file);
         this.adjustEditorPlugin(editorView, requiredDirection, editorPlugin);
         this.setDocumentDirectionForEditorDiv(editorDiv, requiredDirection);
       }
     }
   }
   setMarkdownViewDirection(view, editor, editorView, newDirection, editorPlugin) {
+    var _a, _b, _c;
     if (!view || !editor) {
       this.hideStatusBar();
       return;
     }
     let title = editorView.dom.querySelector(".inline-title");
     if (!title) {
-      title = view.previewMode.containerEl.querySelector(".inline-title");
+      title = (_b = (_a = view.previewMode) == null ? void 0 : _a.containerEl) == null ? void 0 : _b.querySelector(".inline-title");
     }
     title == null ? void 0 : title.setAttribute("dir", newDirection === "auto" ? "auto" : "");
     this.adjustEditorPlugin(editorView, newDirection, editorPlugin);
     const editorDivs = view.contentEl.getElementsByClassName("cm-editor");
     for (const editorDiv of editorDivs) {
-      if (editorDiv instanceof HTMLDivElement)
+      if (editorDiv.instanceOf(HTMLDivElement))
         this.setDocumentDirectionForEditorDiv(editorDiv, newDirection);
     }
     const markdownPreviews = view.contentEl.getElementsByClassName("markdown-preview-view");
     for (const preview of markdownPreviews) {
-      if (preview instanceof HTMLDivElement)
+      if (preview.instanceOf(HTMLDivElement))
         this.setDocumentDirectionForReadingDiv(preview, newDirection);
     }
     if (this.settings.setNoteTitleDirection) {
-      const container = view.containerEl.parentElement;
-      let header = container.getElementsByClassName("view-header-title-container");
-      header[0].style.direction = newDirection;
+      const header = (_c = view.containerEl.parentElement) == null ? void 0 : _c.getElementsByClassName("view-header-title-container")[0];
+      if (header == null ? void 0 : header.instanceOf(HTMLElement))
+        header.setCssProps({ direction: newDirection });
     }
     editor.refresh();
   }
@@ -592,20 +658,23 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
       if (dispatchUpdate)
         editorView.dispatch();
     }
-    let editor = (_a = this.app.workspace.activeEditor) == null ? void 0 : _a.editor;
-    let activeEditorView = editor == null ? void 0 : editor.activeCM;
-    if (activeEditorView && editor.inTableCell) {
-      let tableCellEditorPlugin = activeEditorView.plugin(this.editorPlugin);
-      tableCellEditorPlugin.setDirection(newDirection, activeEditorView);
-      activeEditorView.dispatch();
+    const editor = (_a = this.app.workspace.activeEditor) == null ? void 0 : _a.editor;
+    const activeEditorView = editor == null ? void 0 : editor.activeCM;
+    if (activeEditorView && (editor == null ? void 0 : editor.inTableCell)) {
+      const tableCellEditorPlugin = activeEditorView.plugin(this.editorPlugin);
+      if (tableCellEditorPlugin) {
+        tableCellEditorPlugin.setDirection(newDirection, activeEditorView);
+        activeEditorView.dispatch();
+      }
     }
   }
   setDocumentDirectionForEditorDiv(editorDiv, newDirection) {
-    editorDiv.style.direction = newDirection === "auto" ? "" : newDirection;
-    this.addDirectionClassToEl(editorDiv.parentElement, newDirection);
+    editorDiv.setCssProps({ direction: newDirection === "auto" ? "" : newDirection });
+    if (editorDiv.parentElement)
+      this.addDirectionClassToEl(editorDiv.parentElement, newDirection);
   }
   setDocumentDirectionForReadingDiv(readingDiv, newDirection) {
-    readingDiv.style.direction = newDirection === "auto" ? "" : newDirection;
+    readingDiv.setCssProps({ direction: newDirection === "auto" ? "" : newDirection });
     this.addDirectionClassToEl(readingDiv, newDirection);
     readingDiv.classList.remove("rtl-yaml");
     if (newDirection !== "auto" && this.settings.setYamlDirection)
@@ -613,7 +682,7 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
   }
   setPreviewDirectionByFileSettings(path, markdownPreviewElement) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    const [requiredDirection, _] = this.getRequiredFileDirection(file);
+    const [requiredDirection] = this.getRequiredFileDirection(file);
     this.setDocumentDirectionForReadingDiv(markdownPreviewElement, requiredDirection);
   }
   addDirectionClassToEl(el, direction) {
@@ -637,7 +706,7 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
   switchDocumentDirection(editor, view) {
     let newDirection = this.getDocumentDirection(editor, view);
     if (newDirection === null) {
-      new import_obsidian3.Notice("Obsidian RTL can't set the direction of this document");
+      new import_obsidian3.Notice("RTL Support Plus can't set the direction of this document");
       return;
     }
     let displayName = "";
@@ -656,11 +725,11 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
         break;
     }
     if (view instanceof import_obsidian3.MarkdownView) {
-      const editorView = view.editor.cm;
+      const editorView = cmOf(view.editor);
       this.setMarkdownViewDirection(view, editor, editorView, newDirection);
       if (this.settings.rememberPerFile && view.file && view.file.path) {
         this.settings.fileDirections[view.file.path] = newDirection;
-        this.saveSettings();
+        void this.saveSettings();
       }
       new import_obsidian3.Notice(`Document direction set to ${displayName}`, 2e3);
       this.updateStatusBar();
@@ -699,14 +768,9 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
       return "ltr";
   }
   getFrontMatterDirection(file) {
+    var _a;
     const fileCache = this.app.metadataCache.getFileCache(file);
-    const frontMatter = fileCache == null ? void 0 : fileCache.frontmatter;
-    if (frontMatter && (frontMatter == null ? void 0 : frontMatter.direction)) {
-      try {
-        const direction = frontMatter.direction;
-        return direction;
-      } catch (error) {
-      }
-    }
+    const direction = (_a = fileCache == null ? void 0 : fileCache.frontmatter) == null ? void 0 : _a.direction;
+    return typeof direction === "string" ? direction : void 0;
   }
 };

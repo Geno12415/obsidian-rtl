@@ -69,6 +69,15 @@ If the original plugin is useful to you, the original author asks for support he
 
 ## Changelog
 
+### 2.2.4
+
+- Faster: while you type, only the table you are editing is re-checked, instead of every table in the workspace.
+- Disabling the plugin now removes the table directions right away.
+- Inline code and math inside right-to-left tables keep their own left-to-right direction.
+- Fixed possible errors in hover previews, canvas cards and popout windows.
+- Follows Obsidian's plugin guidelines (no console logging, settings headings, config folder, styles in CSS).
+- Added automated tests; releases are now built and tested by GitHub Actions.
+
 ### 2.2.3
 
 - Number-only cells keep the right-to-left order after the cursor leaves the cell, not only while editing it.

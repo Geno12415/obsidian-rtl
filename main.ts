@@ -1,11 +1,16 @@
-import { MarkdownFileInfo, Notice, WorkspaceLeaf, MarkdownView, Plugin, TFile, TAbstractFile, getIcon, Editor } from 'obsidian';
+import { MarkdownFileInfo, Notice, MarkdownView, Plugin, TFile, TAbstractFile, getIcon, Editor } from 'obsidian';
 import { getEditorPlugin, EditorPlugin } from './EditorPlugin';
 import { autoDirectionPostProcessor } from './MarkdownPostProcessor';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { Prec } from "@codemirror/state";
 import { Direction, LTR_CLASS, RTL_CLASS, AUTO_CLASS } from 'direction.util';
 import { Settings, DEFAULT_SETTINGS, RtlSettingsTab } from 'settingsTab';
-import { applyTableDirections, registerTableDirection, TableDirectionOptions, DEFAULT_TABLE_DIRECTION_OPTIONS } from './tables';
+import { applyTableDirections, clearTableDirections, registerTableDirection, TableDirectionOptions, DEFAULT_TABLE_DIRECTION_OPTIONS } from './tables';
+
+// Private API: the CodeMirror EditorView behind an Obsidian Editor.
+function cmOf(editor: Editor | null | undefined): EditorView | undefined {
+	return (editor as unknown as { cm?: EditorView } | null | undefined)?.cm;
+}
 
 export default class RtlPlugin extends Plugin {
 	public settings: Settings = null;
@@ -44,17 +49,10 @@ export default class RtlPlugin extends Plugin {
 
 		this.addSettingTab(new RtlSettingsTab(this.app, this));
 
-		this.app.workspace.on('file-open', async (file: TFile, ctx?: any) => {
-			// This creates a redundancy with the flow coming from EditorPlugin, but it seems to be needed
-			// for older versions of Obsidian
-			// this.adjustDirectionToActiveView();
-			// this.updateStatusBar();
-		});
-
 		this.registerEvent(this.app.vault.on('delete', (file: TAbstractFile) => {
 			if (file && file.path && file.path in this.settings.fileDirections) {
 				delete this.settings.fileDirections[file.path];
-				this.saveSettings();
+				void this.saveSettings();
 			}
 		}));
 
@@ -62,18 +60,17 @@ export default class RtlPlugin extends Plugin {
 			if (file && file.path && oldPath in this.settings.fileDirections) {
 				this.settings.fileDirections[file.path] = this.settings.fileDirections[oldPath];
 				delete this.settings.fileDirections[oldPath];
-				this.saveSettings();
+				void this.saveSettings();
 			}
 		}));
 
 		this.statusBarItem = this.addStatusBarItem();
 		const languageIcon = getIcon('arrow-left-right');
 		this.statusBarItem.appendChild(languageIcon);
-		this.statusBarText = this.statusBarItem.createEl('span');
-		this.statusBarText.style.marginLeft = '5px';
+		this.statusBarText = this.statusBarItem.createSpan({ cls: 'rtl-support-plus-status-text' });
 		this.statusBarItem.title = 'Text direction';
 		this.statusBarItem.addClass('mod-clickable');
-		this.statusBarItem.addEventListener('click', _ev => {
+		this.registerDomEvent(this.statusBarItem, 'click', () => {
 			const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 			if (!view || !view?.editor)
 				return;
@@ -84,7 +81,7 @@ export default class RtlPlugin extends Plugin {
 		// or when changing between file, we need to register "file-open" view and
 		// set the callback to update the direction text.
 		this.registerEvent(this.app.workspace.on("active-leaf-change", leaf => {
-			let view = leaf.view;
+			const view = leaf?.view;
 			if (view instanceof MarkdownView && view.file) {
 				this.updateStatusBar(view);
 			}
@@ -94,12 +91,12 @@ export default class RtlPlugin extends Plugin {
 	onunload() {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 		if (view && view?.editor) {
-			// @ts-expect-error, not typed
-			const editorView = view.editor.cm as EditorView;
-			this.adjustEditorPlugin(editorView, 'auto');
+			const editorView = cmOf(view.editor);
+			if (editorView)
+				this.adjustEditorPlugin(editorView, 'auto');
 		}
-
-		console.log('unloading RTL plugin');
+		// Leave every table as Obsidian rendered it, without waiting for the note to be reopened.
+		clearTableDirections(this.app.workspace.containerEl);
 	}
 
 	adjustDirectionToActiveView() {
@@ -116,7 +113,7 @@ export default class RtlPlugin extends Plugin {
 			return;
 		const file = view?.file;
 		const editor = view?.editor;
-		const editorView = (editor as any)?.cm as EditorView;
+		const editorView = cmOf(editor);
 		if (file && file.path && editorView) {
 			const [requiredDirection, _usedDefault] = this.getRequiredFileDirection(file);
 			this.setMarkdownViewDirection(view, editor, editorView, requiredDirection, editorPlugin);
@@ -125,13 +122,11 @@ export default class RtlPlugin extends Plugin {
 
 	// Get the direction setup for this file, or the default direction.
 	// The 2nd return value denotes whether it was the default direction that was used.
-	getRequiredFileDirection(file: TAbstractFile): [Direction, boolean] {
-		if (!file) {
+	getRequiredFileDirection(file: TAbstractFile | null): [Direction, boolean] {
+		// No file, or something that is not a note (a folder): use the default direction.
+		if (!file || !(file instanceof TFile))
 			return [this.settings.defaultDirection, true];
-		}
-		if (!(file instanceof TFile))
-			return null;
-		let requiredDirection = null;
+		let requiredDirection: Direction = this.settings.defaultDirection;
 		const frontMatterDirection = this.getFrontMatterDirection(file);
 		// This is true when the file doesn't specify a direction and we used the default value from
 		// the settings
@@ -140,7 +135,7 @@ export default class RtlPlugin extends Plugin {
 			if (frontMatterDirection == 'rtl' || frontMatterDirection == 'ltr' || frontMatterDirection == 'auto')
 				requiredDirection = frontMatterDirection;
 			else
-				console.log('Front matter direction in file', file.path, 'is unknown:', frontMatterDirection);
+				usedDefault = true;
 		}
 		else if (this.settings.rememberPerFile && file.path in this.settings.fileDirections) {
 			// If the user wants to remember the direction per file, and we have a direction set for this file -- use it
@@ -175,20 +170,24 @@ export default class RtlPlugin extends Plugin {
 		this.settings = Object.assign(
 			{},
 			DEFAULT_SETTINGS,
-			await this.loadData()
+			(await this.loadData()) as Partial<Settings> | null
 		);
 	}
 
 	async convertLegacySettings() {
-		const legacySettingsPath = '.obsidian/rtl.json';
-		if (await this.app.vault.adapter.exists(legacySettingsPath)) {
-			const legacyContent = await this.app.vault.adapter.read(legacySettingsPath);
-			if (legacyContent) {
-				this.settings = JSON.parse(legacyContent);
+		const legacySettingsPath = `${this.app.vault.configDir}/rtl.json`;
+		try {
+			if (await this.app.vault.adapter.exists(legacySettingsPath)) {
+				const legacyContent = await this.app.vault.adapter.read(legacySettingsPath);
+				if (legacyContent) {
+					this.settings = Object.assign({}, DEFAULT_SETTINGS, JSON.parse(legacyContent) as Partial<Settings>);
+					await this.saveSettings();
+				}
+				await this.app.vault.adapter.remove(legacySettingsPath);
+				new Notice('RTL Support Plus: legacy settings were converted to the new format');
 			}
-			this.app.vault.adapter.remove(legacySettingsPath);
-			new Notice('RTL Plugin: legacy settings were converted to the new format');
-			this.saveSettings();
+		} catch (error) {
+			console.error('RTL Support Plus: could not convert legacy settings', error);
 		}
 	}
 
@@ -215,7 +214,7 @@ export default class RtlPlugin extends Plugin {
 						statusString = directionString;
 				}
 				this.statusBarText.textContent = statusString;
-				this.statusBarItem.style.display = null;
+				this.statusBarItem.toggleClass('rtl-support-plus-hidden', false);
 				hide = false;
 			}
 		}
@@ -224,18 +223,18 @@ export default class RtlPlugin extends Plugin {
 	}
 
 	hideStatusBar() {
-		this.statusBarItem.style.display = 'none';
+		this.statusBarItem?.toggleClass('rtl-support-plus-hidden', true);
 	}
 
 	// Set the direction of an editor that's embedded in an iframe, e.g. an editor in a canvas card.
 	// We update here only the editor direction and not Reading view, which is handled from a different path,
 	// because there currently doesn't seem to be a reliable way to get from the EditorPlugin to
 	// the markdown-preview-view container.
-	handleIframeEditor(editorDiv: HTMLElement, editorView: EditorView, file: TFile, editorPlugin: EditorPlugin) {
+	handleIframeEditor(editorDiv: HTMLElement, editorView: EditorView, file: TFile | null, editorPlugin: EditorPlugin) {
 		const isInIframe = editorDiv.closest('.mod-inside-iframe');
 		if (isInIframe) {
-			if (editorDiv instanceof HTMLDivElement) {
-				const [requiredDirection, _] = this.getRequiredFileDirection(file);
+			if (editorDiv.instanceOf(HTMLDivElement)) {
+				const [requiredDirection] = this.getRequiredFileDirection(file);
 				this.adjustEditorPlugin(editorView, requiredDirection, editorPlugin);
 				this.setDocumentDirectionForEditorDiv(editorDiv, requiredDirection);
 			}
@@ -254,7 +253,7 @@ export default class RtlPlugin extends Plugin {
 		// Adjust the note title
 		let title = editorView.dom.querySelector('.inline-title');
 		if (!title) {
-			title = view.previewMode.containerEl.querySelector('.inline-title');
+			title = view.previewMode?.containerEl?.querySelector('.inline-title');
 		}
 		title?.setAttribute('dir', newDirection === 'auto' ? 'auto' : '');
 
@@ -265,23 +264,24 @@ export default class RtlPlugin extends Plugin {
 		//
 		const editorDivs = view.contentEl.getElementsByClassName('cm-editor');
 		for (const editorDiv of editorDivs) {
-			if (editorDiv instanceof HTMLDivElement)
+			if (editorDiv.instanceOf(HTMLDivElement))
 				this.setDocumentDirectionForEditorDiv(editorDiv, newDirection);
 		}
 
 		// Adjust Markdown Preview / Reading Mode
 		const markdownPreviews = view.contentEl.getElementsByClassName('markdown-preview-view');
 		for (const preview of markdownPreviews) {
-			if (preview instanceof HTMLDivElement)
+			if (preview.instanceOf(HTMLDivElement))
 				this.setDocumentDirectionForReadingDiv(preview, newDirection);
 		}
 
 		// --- General global fixes ---
 
 		if (this.settings.setNoteTitleDirection) {
-			const container = view.containerEl.parentElement;
-			let header = container.getElementsByClassName('view-header-title-container');
-			(header[0] as HTMLDivElement).style.direction = newDirection;
+			// Hover popovers and some embeds have no view header: skip quietly there.
+			const header = view.containerEl.parentElement?.getElementsByClassName('view-header-title-container')[0];
+			if (header?.instanceOf(HTMLElement))
+				header.setCssProps({ direction: newDirection });
 		}
 
 		editor.refresh();
@@ -308,15 +308,15 @@ export default class RtlPlugin extends Plugin {
 				editorView.dispatch();
 		}
 
-		let editor = this.app.workspace.activeEditor?.editor;
-		let activeEditorView = (editor as any)?.activeCM as EditorView;
-		// Check if there any active table cell's EditorView
-		if (activeEditorView && (editor as any).inTableCell as boolean) {
-			// Retrieve EditorPlugin from the table cell view
-			let tableCellEditorPlugin = activeEditorView.plugin(this.editorPlugin);
-			tableCellEditorPlugin.setDirection(newDirection, activeEditorView);
-			// Update the table cell direction
-			activeEditorView.dispatch();
+		// Private API: the nested EditorView of the table cell being edited, if any.
+		const editor = this.app.workspace.activeEditor?.editor as unknown as { activeCM?: EditorView; inTableCell?: boolean } | undefined;
+		const activeEditorView = editor?.activeCM;
+		if (activeEditorView && editor?.inTableCell) {
+			const tableCellEditorPlugin = activeEditorView.plugin(this.editorPlugin);
+			if (tableCellEditorPlugin) {
+				tableCellEditorPlugin.setDirection(newDirection, activeEditorView);
+				activeEditorView.dispatch();
+			}
 		}
 	}
 
@@ -325,12 +325,13 @@ export default class RtlPlugin extends Plugin {
 	// editor div, which is used by some extra CSS rules for various adjustments.
 	// editorDiv is the element with the cm-editor class.
 	setDocumentDirectionForEditorDiv(editorDiv: HTMLDivElement, newDirection: Direction) {
-		editorDiv.style.direction = newDirection === 'auto' ? '' : newDirection;
-		this.addDirectionClassToEl(editorDiv.parentElement, newDirection);
+		editorDiv.setCssProps({ direction: newDirection === 'auto' ? '' : newDirection });
+		if (editorDiv.parentElement)
+			this.addDirectionClassToEl(editorDiv.parentElement, newDirection);
 	}
 
 	setDocumentDirectionForReadingDiv(readingDiv: HTMLDivElement, newDirection: Direction) {
-		readingDiv.style.direction = newDirection === 'auto' ? '' : newDirection;
+		readingDiv.setCssProps({ direction: newDirection === 'auto' ? '' : newDirection });
 		// Although Obsidian doesn't care about is-rtl in Markdown preview, we use it below for some more formatting
 		this.addDirectionClassToEl(readingDiv, newDirection);
 		readingDiv.classList.remove('rtl-yaml');
@@ -344,7 +345,7 @@ export default class RtlPlugin extends Plugin {
 	// global direction of the document, e.g. the 'is-auto' class.
 	setPreviewDirectionByFileSettings(path: string, markdownPreviewElement: HTMLDivElement) {
 		const file = this.app.vault.getAbstractFileByPath(path);
-		const [requiredDirection, _] = this.getRequiredFileDirection(file);
+		const [requiredDirection] = this.getRequiredFileDirection(file);
 		this.setDocumentDirectionForReadingDiv(markdownPreviewElement, requiredDirection);
 	}
 
@@ -372,7 +373,7 @@ export default class RtlPlugin extends Plugin {
 	switchDocumentDirection(editor: Editor, view: MarkdownView | MarkdownFileInfo) {
 		let newDirection = this.getDocumentDirection(editor, view);
 		if (newDirection === null) {
-			new Notice("Obsidian RTL can't set the direction of this document");
+			new Notice("RTL Support Plus can't set the direction of this document");
 			return;
 		}
 		let displayName = '';
@@ -392,11 +393,11 @@ export default class RtlPlugin extends Plugin {
 		}
 
 		if (view instanceof MarkdownView) {
-			const editorView = (view.editor as any).cm as EditorView;
+			const editorView = cmOf(view.editor);
 			this.setMarkdownViewDirection(view, editor, editorView, newDirection);
 			if (this.settings.rememberPerFile && view.file && view.file.path) {
 				this.settings.fileDirections[view.file.path] = newDirection;
-				this.saveSettings();
+				void this.saveSettings();
 			}
 			new Notice(`Document direction set to ${displayName}`, 2000);
 			this.updateStatusBar();
@@ -416,7 +417,7 @@ export default class RtlPlugin extends Plugin {
 	getCanvasContext(ctx: MarkdownView | MarkdownFileInfo) {
 		if (ctx instanceof MarkdownView)
 			return null;
-		const possibleCanvasContainer = (ctx as any)?.containerEl as HTMLElement;
+		const possibleCanvasContainer = (ctx as unknown as { containerEl?: HTMLElement })?.containerEl;
 		if (possibleCanvasContainer && possibleCanvasContainer.hasClass('canvas-node-content'))
 			return possibleCanvasContainer;
 	}
@@ -444,13 +445,7 @@ export default class RtlPlugin extends Plugin {
 
 	getFrontMatterDirection(file: TFile) {
 		const fileCache = this.app.metadataCache.getFileCache(file);
-		const frontMatter = fileCache?.frontmatter;
-		if (frontMatter && frontMatter?.direction) {
-			try {
-				const direction = frontMatter.direction;
-				return direction;
-			}
-			catch (error) {}
-		}
+		const direction: unknown = fileCache?.frontmatter?.direction;
+		return typeof direction === 'string' ? direction : undefined;
 	}
 }
