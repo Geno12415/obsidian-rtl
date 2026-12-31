@@ -69,6 +69,10 @@ If the original plugin is useful to you, the original author asks for support he
 
 ## Changelog
 
+### 2.2.2
+
+- Every cell of a right-to-left table is now written right-to-left and aligned right, including number-only cells and the cell you are editing in Live Preview.
+
 ### 2.2.1
 
 - In a right-to-left table, a cell with only numbers and symbols (for example `# 2.`) is now written right-to-left and sits on the right edge, like the Arabic cells around it.

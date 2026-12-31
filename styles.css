@@ -269,8 +269,17 @@ table.rtl-tables-rtl td {
 	right: auto;
 }
 
-/* A cell with only digits and symbols in a right-to-left table (for example "# 2."): write it
-   right-to-left and keep it on the right edge, like the Arabic cells around it. */
+/* Every cell of a right-to-left table is written right-to-left and sits on the right edge,
+   including cells with only numbers or symbols (which Obsidian's per-line dir="auto" would
+   otherwise turn left-to-right) and the cell being edited in Live Preview. */
+.markdown-rendered table[dir="rtl"] :is(th, td),
+.markdown-rendered table[dir="rtl"] :is(th, td) *,
+.markdown-preview-view table[dir="rtl"] :is(th, td),
+.markdown-preview-view table[dir="rtl"] :is(th, td) *,
+.markdown-source-view .cm-table-widget[dir="rtl"] :is(th, td),
+.markdown-source-view .cm-table-widget[dir="rtl"] :is(th, td) *,
+table.rtl-tables-rtl :is(th, td),
+table.rtl-tables-rtl :is(th, td) *,
 td.rtl-tables-symbol-cell,
 th.rtl-tables-symbol-cell,
 td.rtl-tables-symbol-cell *,
