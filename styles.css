@@ -69,7 +69,7 @@
 }
 
 /* Use to force frontmatter to be LTR-directioned when "Prevent Frontmatter to be RTL-directioned" was enabled. */
-.cm-content>.cm-line:has(>.cm-hmd-frontmatter):not([dir]) {
+.cm-content>.cm-line.HyperMD-frontmatter:not([dir]) {
 	direction: ltr;
 }
 
@@ -269,26 +269,28 @@ table.rtl-tables-rtl td {
 	right: auto;
 }
 
+/* The body:not(#id) prefix adds ID-level specificity so these rules beat Obsidian's own cell rules
+   without needing important flags. */
 /* Every cell of a right-to-left table is written right-to-left and sits on the right edge,
    including cells with only numbers or symbols (which Obsidian's per-line dir="auto" would
    otherwise turn left-to-right), both while editing a cell in Live Preview and after leaving it. */
-.markdown-rendered table[dir="rtl"] :is(th, td),
-.markdown-rendered table[dir="rtl"] :is(th, td) :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
-.markdown-preview-view table[dir="rtl"] :is(th, td),
-.markdown-preview-view table[dir="rtl"] :is(th, td) :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
-.markdown-source-view .cm-table-widget[dir="rtl"] :is(th, td),
-.markdown-source-view .cm-table-widget[dir="rtl"] :is(th, td) :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
-table.rtl-tables-rtl :is(th, td),
-table.rtl-tables-rtl :is(th, td) :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
-td.rtl-tables-symbol-cell,
-th.rtl-tables-symbol-cell,
-td.rtl-tables-symbol-cell :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code),
-th.rtl-tables-symbol-cell :not(code, pre, pre *, .math, .math *, mjx-container, mjx-container *, .cm-inline-code) {
-	direction: rtl !important;
-	text-align: right !important;
+body:not(#rtl-support-plus-specificity) .markdown-rendered table[dir="rtl"] :is(th, td),
+body:not(#rtl-support-plus-specificity) .markdown-rendered table[dir="rtl"] :is(th, td) :not(code, pre, pre *, .math, .math *, .cm-inline-code),
+body:not(#rtl-support-plus-specificity) .markdown-preview-view table[dir="rtl"] :is(th, td),
+body:not(#rtl-support-plus-specificity) .markdown-preview-view table[dir="rtl"] :is(th, td) :not(code, pre, pre *, .math, .math *, .cm-inline-code),
+body:not(#rtl-support-plus-specificity) .markdown-source-view .cm-table-widget[dir="rtl"] :is(th, td),
+body:not(#rtl-support-plus-specificity) .markdown-source-view .cm-table-widget[dir="rtl"] :is(th, td) :not(code, pre, pre *, .math, .math *, .cm-inline-code),
+body:not(#rtl-support-plus-specificity) table.rtl-tables-rtl :is(th, td),
+body:not(#rtl-support-plus-specificity) table.rtl-tables-rtl :is(th, td) :not(code, pre, pre *, .math, .math *, .cm-inline-code),
+body:not(#rtl-support-plus-specificity) td.rtl-tables-symbol-cell,
+body:not(#rtl-support-plus-specificity) th.rtl-tables-symbol-cell,
+body:not(#rtl-support-plus-specificity) td.rtl-tables-symbol-cell :not(code, pre, pre *, .math, .math *, .cm-inline-code),
+body:not(#rtl-support-plus-specificity) th.rtl-tables-symbol-cell :not(code, pre, pre *, .math, .math *, .cm-inline-code) {
+	direction: rtl;
+	text-align: right;
 	/* Obsidian renders cells with unicode-bidi: plaintext, which ignores direction and falls
 	   back to left-to-right for a cell with no letters. isolate makes direction apply. */
-	unicode-bidi: isolate !important;
+	unicode-bidi: isolate;
 }
 
 /* Status bar item */

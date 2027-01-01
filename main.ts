@@ -7,6 +7,16 @@ import { Direction, LTR_CLASS, RTL_CLASS, AUTO_CLASS } from 'direction.util';
 import { Settings, DEFAULT_SETTINGS, RtlSettingsTab } from 'settingsTab';
 import { applyTableDirections, clearTableDirections, registerTableDirection, TableDirectionOptions, DEFAULT_TABLE_DIRECTION_OPTIONS } from './tables';
 
+// Cross-window element checks (popout windows have their own HTMLElement constructors),
+// without the Element.instanceOf helper that is deprecated since Obsidian 1.16.
+function isHTMLElement(el: unknown): el is HTMLElement {
+	return !!el && typeof el === 'object' && (el as Node).nodeType === 1 && 'style' in el;
+}
+function isDivElement(el: unknown): el is HTMLDivElement {
+	return isHTMLElement(el) && el.tagName === 'DIV';
+}
+
+
 // Private API: the CodeMirror EditorView behind an Obsidian Editor.
 function cmOf(editor: Editor | null | undefined): EditorView | undefined {
 	return (editor as unknown as { cm?: EditorView } | null | undefined)?.cm;
@@ -233,7 +243,7 @@ export default class RtlPlugin extends Plugin {
 	handleIframeEditor(editorDiv: HTMLElement, editorView: EditorView, file: TFile | null, editorPlugin: EditorPlugin) {
 		const isInIframe = editorDiv.closest('.mod-inside-iframe');
 		if (isInIframe) {
-			if (editorDiv.instanceOf(HTMLDivElement)) {
+			if (isDivElement(editorDiv)) {
 				const [requiredDirection] = this.getRequiredFileDirection(file);
 				this.adjustEditorPlugin(editorView, requiredDirection, editorPlugin);
 				this.setDocumentDirectionForEditorDiv(editorDiv, requiredDirection);
@@ -264,14 +274,14 @@ export default class RtlPlugin extends Plugin {
 		//
 		const editorDivs = view.contentEl.getElementsByClassName('cm-editor');
 		for (const editorDiv of editorDivs) {
-			if (editorDiv.instanceOf(HTMLDivElement))
+			if (isDivElement(editorDiv))
 				this.setDocumentDirectionForEditorDiv(editorDiv, newDirection);
 		}
 
 		// Adjust Markdown Preview / Reading Mode
 		const markdownPreviews = view.contentEl.getElementsByClassName('markdown-preview-view');
 		for (const preview of markdownPreviews) {
-			if (preview.instanceOf(HTMLDivElement))
+			if (isDivElement(preview))
 				this.setDocumentDirectionForReadingDiv(preview, newDirection);
 		}
 
@@ -280,7 +290,7 @@ export default class RtlPlugin extends Plugin {
 		if (this.settings.setNoteTitleDirection) {
 			// Hover popovers and some embeds have no view header: skip quietly there.
 			const header = view.containerEl.parentElement?.getElementsByClassName('view-header-title-container')[0];
-			if (header?.instanceOf(HTMLElement))
+			if (isHTMLElement(header))
 				header.setCssProps({ direction: newDirection });
 		}
 

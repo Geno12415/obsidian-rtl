@@ -69,6 +69,12 @@ If the original plugin is useful to you, the original author asks for support he
 
 ## Changelog
 
+### 2.2.5
+
+ - Settings show up in Obsidian's settings search (Obsidian 1.13 and newer), with the old settings page kept for older versions.
+ - Styles for right-to-left tables no longer need `!important`, and the raw YAML rule no longer uses `:has`, which keeps typing fast in long notes.
+ - Cleanups from Obsidian's automated review: no deprecated APIs, a committed lockfile for reproducible builds.
+
 ### 2.2.4
 
 - Faster: while you type, only the table you are editing is re-checked, instead of every table in the workspace.

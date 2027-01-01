@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from 'obsidian';
+import { App, PluginSettingTab, Setting, SettingDefinitionItem } from 'obsidian';
 import { Direction } from 'direction.util';
 import RtlPlugin from 'main';
 
@@ -34,6 +34,49 @@ export class RtlSettingsTab extends PluginSettingTab {
 		super(app, plugin);
 		this.plugin = plugin;
 		this.settings = plugin.settings;
+	}
+
+	// Obsidian 1.13+ renders the tab from these definitions (and indexes them for settings search).
+	// display() below stays as the fallback for older Obsidian versions.
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				type: 'group',
+				heading: 'Text direction',
+				items: [
+					{ name: 'Remember text direction per file', desc: 'Store and remember the text direction used for each file individually.', control: { type: 'toggle', key: 'rememberPerFile', defaultValue: true } },
+					{ name: 'Default text direction', desc: 'What should be the default text direction in Obsidian?', control: { type: 'dropdown', key: 'defaultDirection', options: { ltr: 'LTR', rtl: 'RTL', auto: 'Auto' }, defaultValue: 'auto' } },
+					{ name: 'Set note title direction', desc: 'In RTL notes, also set the direction of the note title.', control: { type: 'toggle', key: 'setNoteTitleDirection', defaultValue: true } },
+					{ name: 'Set YAML direction in Preview', desc: 'For RTL notes, preview YAML blocks as RTL. (When turning off, restart of Obsidian is required.)', control: { type: 'toggle', key: 'setYamlDirection', defaultValue: false } },
+					{ name: 'Prevent raw YAML (Frontmatter) to be RTL-directioned in Editor', desc: 'Raw YAML will always be LTR-directioned whatever the direction is. (Restart required after changing.)', control: { type: 'toggle', key: 'preventRTLFrontmatter', defaultValue: false } },
+				],
+			},
+			{
+				type: 'group',
+				heading: 'Tables',
+				items: [
+					{ name: 'Automatic direction for tables', desc: 'Give every table its own direction, decided by its own text: a table written mainly in Arabic is set right-to-left, any other table is left as it is. Works in Reading view and in Live Preview, and never changes the direction of the note itself.', control: { type: 'toggle', key: 'tableDirection', defaultValue: true } },
+					{ name: 'Arabic share for a table to count as Arabic', desc: 'How much of the table text has to be Arabic before the table is turned right-to-left. 50% means "most of the text is Arabic".', control: { type: 'slider', key: 'tableArabicRatio', min: 0.1, max: 1, step: 0.05, defaultValue: 0.5, displayFormat: (v: number) => `${Math.round(v * 100)}%` } },
+					{ name: 'Show status bar item', desc: 'Show a clickable status bar item showing the current direction.', control: { type: 'toggle', key: 'statusBar', defaultValue: true } },
+				],
+			},
+		];
+	}
+
+	getControlValue(key: string): unknown {
+		return (this.settings as unknown as Record<string, unknown>)[key];
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		(this.settings as unknown as Record<string, unknown>)[key] = value;
+		if (key === 'defaultDirection') {
+			// Private API, kept from the original plugin; guarded so a future Obsidian change cannot break the setting.
+			const vault = this.app.vault as unknown as { setConfig?: (key: string, value: unknown) => void };
+			vault.setConfig?.('rightToLeft', value == 'rtl');
+		}
+		await this.plugin.saveSettings();
+		if (key === 'tableDirection' || key === 'tableArabicRatio') this.plugin.refreshTableDirections();
+		else this.plugin.adjustDirectionToActiveView();
 	}
 
 	display(): void {

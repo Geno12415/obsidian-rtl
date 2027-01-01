@@ -175,6 +175,46 @@ var RtlSettingsTab = class extends import_obsidian2.PluginSettingTab {
     this.plugin = plugin;
     this.settings = plugin.settings;
   }
+  getSettingDefinitions() {
+    return [
+      {
+        type: "group",
+        heading: "Text direction",
+        items: [
+          { name: "Remember text direction per file", desc: "Store and remember the text direction used for each file individually.", control: { type: "toggle", key: "rememberPerFile", defaultValue: true } },
+          { name: "Default text direction", desc: "What should be the default text direction in Obsidian?", control: { type: "dropdown", key: "defaultDirection", options: { ltr: "LTR", rtl: "RTL", auto: "Auto" }, defaultValue: "auto" } },
+          { name: "Set note title direction", desc: "In RTL notes, also set the direction of the note title.", control: { type: "toggle", key: "setNoteTitleDirection", defaultValue: true } },
+          { name: "Set YAML direction in Preview", desc: "For RTL notes, preview YAML blocks as RTL. (When turning off, restart of Obsidian is required.)", control: { type: "toggle", key: "setYamlDirection", defaultValue: false } },
+          { name: "Prevent raw YAML (Frontmatter) to be RTL-directioned in Editor", desc: "Raw YAML will always be LTR-directioned whatever the direction is. (Restart required after changing.)", control: { type: "toggle", key: "preventRTLFrontmatter", defaultValue: false } }
+        ]
+      },
+      {
+        type: "group",
+        heading: "Tables",
+        items: [
+          { name: "Automatic direction for tables", desc: "Give every table its own direction, decided by its own text: a table written mainly in Arabic is set right-to-left, any other table is left as it is. Works in Reading view and in Live Preview, and never changes the direction of the note itself.", control: { type: "toggle", key: "tableDirection", defaultValue: true } },
+          { name: "Arabic share for a table to count as Arabic", desc: 'How much of the table text has to be Arabic before the table is turned right-to-left. 50% means "most of the text is Arabic".', control: { type: "slider", key: "tableArabicRatio", min: 0.1, max: 1, step: 0.05, defaultValue: 0.5, displayFormat: (v) => `${Math.round(v * 100)}%` } },
+          { name: "Show status bar item", desc: "Show a clickable status bar item showing the current direction.", control: { type: "toggle", key: "statusBar", defaultValue: true } }
+        ]
+      }
+    ];
+  }
+  getControlValue(key) {
+    return this.settings[key];
+  }
+  async setControlValue(key, value) {
+    var _a;
+    this.settings[key] = value;
+    if (key === "defaultDirection") {
+      const vault = this.app.vault;
+      (_a = vault.setConfig) == null ? void 0 : _a.call(vault, "rightToLeft", value == "rtl");
+    }
+    await this.plugin.saveSettings();
+    if (key === "tableDirection" || key === "tableArabicRatio")
+      this.plugin.refreshTableDirections();
+    else
+      this.plugin.adjustDirectionToActiveView();
+  }
   display() {
     const { containerEl } = this;
     containerEl.empty();
@@ -434,6 +474,12 @@ function registerTableDirection(plugin, getOptions) {
 }
 
 // main.ts
+function isHTMLElement(el) {
+  return !!el && typeof el === "object" && el.nodeType === 1 && "style" in el;
+}
+function isDivElement(el) {
+  return isHTMLElement(el) && el.tagName === "DIV";
+}
 function cmOf(editor) {
   return editor == null ? void 0 : editor.cm;
 }
@@ -610,7 +656,7 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
   handleIframeEditor(editorDiv, editorView, file, editorPlugin) {
     const isInIframe = editorDiv.closest(".mod-inside-iframe");
     if (isInIframe) {
-      if (editorDiv.instanceOf(HTMLDivElement)) {
+      if (isDivElement(editorDiv)) {
         const [requiredDirection] = this.getRequiredFileDirection(file);
         this.adjustEditorPlugin(editorView, requiredDirection, editorPlugin);
         this.setDocumentDirectionForEditorDiv(editorDiv, requiredDirection);
@@ -631,17 +677,17 @@ var RtlPlugin = class extends import_obsidian3.Plugin {
     this.adjustEditorPlugin(editorView, newDirection, editorPlugin);
     const editorDivs = view.contentEl.getElementsByClassName("cm-editor");
     for (const editorDiv of editorDivs) {
-      if (editorDiv.instanceOf(HTMLDivElement))
+      if (isDivElement(editorDiv))
         this.setDocumentDirectionForEditorDiv(editorDiv, newDirection);
     }
     const markdownPreviews = view.contentEl.getElementsByClassName("markdown-preview-view");
     for (const preview of markdownPreviews) {
-      if (preview.instanceOf(HTMLDivElement))
+      if (isDivElement(preview))
         this.setDocumentDirectionForReadingDiv(preview, newDirection);
     }
     if (this.settings.setNoteTitleDirection) {
       const header = (_c = view.containerEl.parentElement) == null ? void 0 : _c.getElementsByClassName("view-header-title-container")[0];
-      if (header == null ? void 0 : header.instanceOf(HTMLElement))
+      if (isHTMLElement(header))
         header.setCssProps({ direction: newDirection });
     }
     editor.refresh();
